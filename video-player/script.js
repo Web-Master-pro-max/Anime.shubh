@@ -856,9 +856,15 @@ document.addEventListener('DOMContentLoaded', async function () {
               localStorage.setItem('infinx_preferred_audio_type', 'sub');
               updateAudioOptions();
             }
-            const hostParam = (currentAudioType === 'dub') ? '3rdprovider' : target.host;
-            const sRes = await fetch(`${API_BASE}/lunarx/stream/${currentEpisode.anilistId}/${epNumVal}?host=${hostParam}&type=${currentAudioType}`);
-            if (sRes.ok) {
+            const hostParam = target.host || ((currentAudioType === 'dub') ? '3rdprovider' : 'zuna');
+            let sRes = await fetch(`${API_BASE}/lunarx/stream/${currentEpisode.anilistId}/${epNumVal}?host=${hostParam}&type=${currentAudioType}`);
+            if (!sRes.ok && currentAudioType === 'dub') {
+              try {
+                const altHost = hostParam === 'yuki' ? '3rdprovider' : 'yuki';
+                sRes = await fetch(`${API_BASE}/lunarx/stream/${currentEpisode.anilistId}/${epNumVal}?host=${altHost}&type=dub`);
+              } catch (retryE) { }
+            }
+            if (sRes && sRes.ok) {
               const sData = await sRes.json();
               if (sData.streamUrl) {
                 target.url = sData.streamUrl;
@@ -1105,11 +1111,22 @@ document.addEventListener('DOMContentLoaded', async function () {
         const hostParam = (currentAudioType === 'dub') ? '3rdprovider' : (currentEpisode?.servers?.find(s => s.id === activeServerId)?.host || 'zuna');
 
         try {
-          const sRes = await fetch(`${API_BASE}/lunarx/stream/${currentEpisode?.anilistId || lunarId}/${targetEpNum}?host=${hostParam}&type=${currentAudioType}`);
-          if (sRes.ok) {
+          let sRes = await fetch(`${API_BASE}/lunarx/stream/${currentEpisode?.anilistId || lunarId}/${targetEpNum}?host=${hostParam}&type=${currentAudioType}`);
+          if (!sRes.ok && currentAudioType === 'dub') {
+            try {
+              sRes = await fetch(`${API_BASE}/lunarx/stream/${currentEpisode?.anilistId || lunarId}/${targetEpNum}?host=yuki&type=dub`);
+            } catch (retryE) { }
+          }
+          if (sRes && sRes.ok) {
             const sData = await sRes.json();
             if (sData.streamUrl) {
               streamUrl = sData.streamUrl;
+              if (sData.isFallbackSub && currentAudioType === 'dub') {
+                currentAudioType = 'sub';
+                activeServerId = 'server-1';
+                updateAudioOptions();
+                showPlayerToast('English Dub not available for this episode. Playing Japanese Sub.');
+              }
               if (Array.isArray(sData.chapters) && sData.chapters.length > 0 && currentEpisode) {
                 currentEpisode.chapters = sData.chapters;
               }
@@ -1562,15 +1579,19 @@ document.addEventListener('DOMContentLoaded', async function () {
             }
           }
 
-          if (data.details === Hls.ErrorDetails.FRAG_LOAD_ERROR) {
+          if (
+            data.details === Hls.ErrorDetails.FRAG_LOAD_ERROR ||
+            data.details === Hls.ErrorDetails.KEY_LOAD_ERROR ||
+            data.details === Hls.ErrorDetails.AUDIO_TRACK_LOAD_ERROR
+          ) {
             const statusCode = (data.response && data.response.code) ? data.response.code : 0;
             if (statusCode === 403 || statusCode === 404 || statusCode === 502) {
               if (window._hlsFragFailCount === undefined) window._hlsFragFailCount = 0;
               window._hlsFragFailCount++;
-              console.warn(`[HLS] Fragment load error (${statusCode}), count: ${window._hlsFragFailCount}`);
+              console.warn(`[HLS] ${data.details} (${statusCode}), count: ${window._hlsFragFailCount}`);
               if (window._hlsFragFailCount >= 3) {
                 window._hlsFragFailCount = 0;
-                console.warn('[HLS] Multiple segment load errors (403/404), triggering auto fallback...');
+                console.warn('[HLS] Multiple load errors (403/404/502), triggering auto fallback...');
                 showPlayerLoader('Switching Server...', 'Stream segment error, auto-connecting to backup server...');
                 hls.destroy();
                 autoFallbackNextServer();
@@ -1860,8 +1881,8 @@ document.addEventListener('DOMContentLoaded', async function () {
     // ========================================================
     // WATCH-TIME & ANTI-CHEAT XP REWARD ENGINE
     // ========================================================
-    let currentEpisodeActiveWatchSeconds = 0;
-    let currentEpisodeWatchedBuckets = new Set();
+    let curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 = 0;
+    let curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 = new Set();
     let lastActivePlaybackTick = null;
     let lastNoticeToastTime = 0;
 
@@ -1875,21 +1896,21 @@ document.addEventListener('DOMContentLoaded', async function () {
         const raw = sessionStorage.getItem(`infinx_watch_metrics_${key}`);
         if (raw) {
           const parsed = JSON.parse(raw);
-          currentEpisodeActiveWatchSeconds = parsed.seconds || 0;
-          currentEpisodeWatchedBuckets = new Set(parsed.buckets || []);
+          curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 = parsed.seconds || 0;
+          curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 = new Set(parsed.buckets || []);
           return;
         }
       } catch (_) { }
-      currentEpisodeActiveWatchSeconds = 0;
-      currentEpisodeWatchedBuckets = new Set();
+      curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 = 0;
+      curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 = new Set();
     }
 
     function saveEpisodeWatchMetrics(key) {
       if (!key) return;
       try {
         sessionStorage.setItem(`infinx_watch_metrics_${key}`, JSON.stringify({
-          seconds: Math.floor(currentEpisodeActiveWatchSeconds),
-          buckets: Array.from(currentEpisodeWatchedBuckets)
+          seconds: Math.floor(curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63),
+          buckets: Array.from(curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63)
         }));
       } catch (_) { }
     }
@@ -1903,7 +1924,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           // Count only natural real-time playback ticks (between 50ms and 2500ms)
           if (deltaMs >= 50 && deltaMs <= 2500) {
             const speed = Math.max(0.25, Math.min(3.0, mainVideo.playbackRate || 1));
-            currentEpisodeActiveWatchSeconds += (deltaMs / 1000) * speed;
+            curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 += (deltaMs / 1000) * speed;
           }
         }
         lastActivePlaybackTick = now;
@@ -1911,7 +1932,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         // Record 10-second segment coverage
         if (mainVideo.currentTime >= 0) {
           const bucket = Math.floor(mainVideo.currentTime / 10);
-          currentEpisodeWatchedBuckets.add(bucket);
+          curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63.add(bucket);
         }
 
         const isLunar = !!(currentEpisode?.isLunar || (lunarId && lunarId !== 'null'));
@@ -1927,8 +1948,8 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     function getEpisodeWatchCoverage(duration) {
       if (!duration || duration <= 0) return 0;
-      const watchSeconds = currentEpisodeActiveWatchSeconds;
-      const bucketSeconds = currentEpisodeWatchedBuckets.size * 10;
+      const watchSeconds = curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63;
+      const bucketSeconds = curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63.size * 10;
       const effectiveWatched = Math.max(watchSeconds, bucketSeconds);
       return Math.min(1.0, effectiveWatched / duration);
     }
@@ -2047,7 +2068,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           showTitle: currentEpisode?.show?.title || currentEpisode?.showTitle || 'Anime Series',
           progress: Math.floor(mainVideo.currentTime),
           duration: Math.floor(duration),
-          watchTime: Math.floor(currentEpisodeActiveWatchSeconds),
+          watchTime: Math.floor(curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63),
           watchCoverage: Math.round(watchCoverage * 100) / 100,
           completed: true
         };
@@ -2117,7 +2138,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           poster: currentEpisode?.show?.poster || currentEpisode?.thumbnail,
           progress: Math.floor(mainVideo.currentTime),
           duration: Math.floor(mainVideo.duration),
-          watchTime: Math.floor(currentEpisodeActiveWatchSeconds),
+          watchTime: Math.floor(curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63),
           watchCoverage: Math.round(watchCoverage * 100) / 100,
           inWatchParty,
           completed: isCompleted
@@ -2125,7 +2146,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           episodeId: parseInt(episodeId),
           progress: Math.floor(mainVideo.currentTime),
           duration: Math.floor(mainVideo.duration),
-          watchTime: Math.floor(currentEpisodeActiveWatchSeconds),
+          watchTime: Math.floor(curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63),
           watchCoverage: Math.round(watchCoverage * 100) / 100,
           inWatchParty,
           completed: isCompleted
