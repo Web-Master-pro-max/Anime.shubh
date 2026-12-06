@@ -1881,8 +1881,8 @@ document.addEventListener('DOMContentLoaded', async function () {
     // ========================================================
     // WATCH-TIME & ANTI-CHEAT XP REWARD ENGINE
     // ========================================================
-    let curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 = 0;
-    let curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 = new Set();
+    let currentEpisodeActiveWatchSeconds = 0;
+    let currentEpisodeWatchedBuckets = new Set();
     let lastActivePlaybackTick = null;
     let lastNoticeToastTime = 0;
 
@@ -1896,21 +1896,21 @@ document.addEventListener('DOMContentLoaded', async function () {
         const raw = sessionStorage.getItem(`infinx_watch_metrics_${key}`);
         if (raw) {
           const parsed = JSON.parse(raw);
-          curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 = parsed.seconds || 0;
-          curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 = new Set(parsed.buckets || []);
+          currentEpisodeActiveWatchSeconds = parsed.seconds || 0;
+          currentEpisodeWatchedBuckets = new Set(parsed.buckets || []);
           return;
         }
       } catch (_) { }
-      curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 = 0;
-      curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 = new Set();
+      currentEpisodeActiveWatchSeconds = 0;
+      currentEpisodeWatchedBuckets = new Set();
     }
 
     function saveEpisodeWatchMetrics(key) {
       if (!key) return;
       try {
         sessionStorage.setItem(`infinx_watch_metrics_${key}`, JSON.stringify({
-          seconds: Math.floor(curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63),
-          buckets: Array.from(curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63)
+          seconds: Math.floor(currentEpisodeActiveWatchSeconds),
+          buckets: Array.from(currentEpisodeWatchedBuckets)
         }));
       } catch (_) { }
     }
@@ -1924,7 +1924,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           // Count only natural real-time playback ticks (between 50ms and 2500ms)
           if (deltaMs >= 50 && deltaMs <= 2500) {
             const speed = Math.max(0.25, Math.min(3.0, mainVideo.playbackRate || 1));
-            curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 += (deltaMs / 1000) * speed;
+            currentEpisodeActiveWatchSeconds += (deltaMs / 1000) * speed;
           }
         }
         lastActivePlaybackTick = now;
@@ -1932,7 +1932,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         // Record 10-second segment coverage
         if (mainVideo.currentTime >= 0) {
           const bucket = Math.floor(mainVideo.currentTime / 10);
-          curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63.add(bucket);
+          currentEpisodeWatchedBuckets.add(bucket);
         }
 
         const isLunar = !!(currentEpisode?.isLunar || (lunarId && lunarId !== 'null'));
@@ -1948,8 +1948,8 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     function getEpisodeWatchCoverage(duration) {
       if (!duration || duration <= 0) return 0;
-      const watchSeconds = curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63;
-      const bucketSeconds = curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63.size * 10;
+      const watchSeconds = currentEpisodeActiveWatchSeconds;
+      const bucketSeconds = currentEpisodeWatchedBuckets.size * 10;
       const effectiveWatched = Math.max(watchSeconds, bucketSeconds);
       return Math.min(1.0, effectiveWatched / duration);
     }
@@ -2068,7 +2068,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           showTitle: currentEpisode?.show?.title || currentEpisode?.showTitle || 'Anime Series',
           progress: Math.floor(mainVideo.currentTime),
           duration: Math.floor(duration),
-          watchTime: Math.floor(curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63),
+          watchTime: Math.floor(currentEpisodeActiveWatchSeconds),
           watchCoverage: Math.round(watchCoverage * 100) / 100,
           completed: true
         };
@@ -2138,7 +2138,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           poster: currentEpisode?.show?.poster || currentEpisode?.thumbnail,
           progress: Math.floor(mainVideo.currentTime),
           duration: Math.floor(mainVideo.duration),
-          watchTime: Math.floor(curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63),
+          watchTime: Math.floor(currentEpisodeActiveWatchSeconds),
           watchCoverage: Math.round(watchCoverage * 100) / 100,
           inWatchParty,
           completed: isCompleted
@@ -2146,7 +2146,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           episodeId: parseInt(episodeId),
           progress: Math.floor(mainVideo.currentTime),
           duration: Math.floor(mainVideo.duration),
-          watchTime: Math.floor(curpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63),
+          watchTime: Math.floor(currentEpisodeActiveWatchSeconds),
           watchCoverage: Math.round(watchCoverage * 100) / 100,
           inWatchParty,
           completed: isCompleted
